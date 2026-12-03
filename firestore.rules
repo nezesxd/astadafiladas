@@ -1,0 +1,19 @@
+// ATENÇÃO: estas regras permitem acesso público aos dados do Firestore.
+// A senha de 4 dígitos fica no JavaScript do navegador e NÃO autentica no servidor.
+// Qualquer pessoa técnica pode ler pedidos/dados de clientes e alterar produtos/pedidos.
+// Use somente se aceitar esse risco. Para produção, use autenticação ou backend seguro.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+    match /orders/{orderId} {
+      allow create, read, update, delete: if true;
+    }
+    match /settings/{settingId} {
+      allow read, write: if true;
+    }
+  }
+}
