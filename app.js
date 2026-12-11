@@ -293,7 +293,7 @@ $("#checkout").onsubmit = async e => {
 
   // Montagem organizada da mensagem.
   const lines = [
-    "Olá! Gostaria de fazer um pedido na AS TADAFILADAS."
+    "Olá! Gostaria de fazer um pedido na AS TADAFILADAS.",
     
     "================================",
     "         DADOS DO CLIENTE",
