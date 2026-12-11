@@ -232,106 +232,91 @@ $("#shade").onclick = ()=>drawer(false);
 // FINALIZAÇÃO DO PEDIDO PELO WHATSAPP
 // ========================================
 
+
 $("#checkout").onsubmit = async e => {
   e.preventDefault();
 
-  if(!cart.length){
+  if (!cart.length) {
     return toast("Adicione produtos ao carrinho.");
   }
 
   const form = e.currentTarget;
   const submitButton = form.querySelector('button[type="submit"]');
 
-  const name = $("#customerName").value.trim();
-  const phone = $("#customerPhone").value.trim();
+  const customerName = $("#customerName").value.trim();
+  const customerPhone = $("#customerPhone").value.trim();
 
   const total = cart.reduce(
-    (a,x)=>a+x.price*x.qty,
+    (sum, item) => sum + item.price * item.qty,
     0
   );
 
-  // Número oficial do WhatsApp da loja.
-  // Remove espaços, parênteses, traços e outros caracteres.
-  const adminPhone = String(ADMIN_WHATSAPP||"").replace(/\D/g,"");
-
-  if(!adminPhone){
-    return toast("Número de WhatsApp da loja não configurado.");
-  }
-
-  // Salva uma cópia dos itens antes de limpar o carrinho.
-  const itemsSnapshot = cart.map(({
-    id,name,price,color,size,qty
-  })=>({
-    productId:id,
-    name,
-    price,
-    color,
-    size,
-    qty
+  const itemsSnapshot = cart.map(item => ({
+    productId: item.id,
+    name: item.name,
+    price: item.price,
+    color: item.color,
+    size: item.size,
+    qty: item.qty
   }));
 
   const order = {
-    customerName:name,
-    customerPhone:phone,
-    items:itemsSnapshot,
+    customerName,
+    customerPhone,
+    items: itemsSnapshot,
     total,
-    status:"recebido",
-    createdAt:serverTimestamp(),
-    createdAtMs:Date.now()
+    status: "recebido",
+    createdAt: serverTimestamp(),
+    createdAtMs: Date.now()
   };
 
-  // Abre a aba imediatamente para evitar bloqueio do navegador.
-  const whatsappTab = window.open("about:blank","_blank");
+  // Corrige o número do WhatsApp, removendo caracteres especiais.
+  const adminPhone = String(ADMIN_WHATSAPP || "").replace(/\D/g, "");
 
-  if(whatsappTab){
-    try{
-      whatsappTab.document.title = "Preparando seu pedido...";
-      whatsappTab.document.body.innerHTML =
-        "<p style='font-family:Arial;padding:24px'>Preparando seu pedido. Aguarde...</p>";
-    }catch(_){}
+  if (!adminPhone) {
+    return toast("WhatsApp da loja não configurado.");
   }
 
-  // Montagem organizada da mensagem.
-  const lines = [
-    "Olá! Gostaria de fazer um pedido na AS TADAFILADAS.",
-    
-    "================================",
-    "         DADOS DO CLIENTE",
-    "================================",
-    `Nome: ${name}`,
-    `Telefone: ${phone}`,
+  // Abre a aba antes da operação assíncrona para evitar bloqueio.
+  const whatsappTab = window.open("about:blank", "_blank");
+
+  // Monta a mensagem com quebras de linha verdadeiras.
+  const messageLines = [
+    "🛍️ *NOVO PEDIDO — AS TADAFILADAS*",
     "",
-    "================================",
-    "         ITENS DO PEDIDO",
-    "================================",
+    "━━━━━━━━━━━━━━━━━━",
+    "👤 *DADOS DO CLIENTE*",
+    "━━━━━━━━━━━━━━━━━━",
+    `Nome: ${customerName}`,
+    `Telefone: ${customerPhone}`,
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "📦 *PRODUTOS DO PEDIDO*",
+    "━━━━━━━━━━━━━━━━━━",
     ""
   ];
 
-  itemsSnapshot.forEach((item,index)=>{
-    lines.push(
-      `PRODUTO ${index+1}`,
-      `Nome: ${item.name}`,
-      `Cor: ${item.color}`,
-      `Tamanho: ${item.size}`,
-      `Quantidade: ${item.qty}`,
-      `Valor: ${money(item.price*item.qty)}`,
+  itemsSnapshot.forEach((item, index) => {
+    messageLines.push(
+      `*${index + 1}. ${item.name}*`,
+      `   • Cor: ${item.color}`,
+      `   • Tamanho: ${item.size}`,
+      `   • Quantidade: ${item.qty}`,
+      `   • Subtotal: ${money(item.price * item.qty)}`,
       ""
     );
   });
 
-  lines.push(
-    "================================",
-    `TOTAL DO PEDIDO: ${money(total)}`,
-    "================================",
+  messageLines.push(
+    "━━━━━━━━━━━━━━━━━━",
+    `💰 *TOTAL: ${money(total)}*`,
+    "━━━━━━━━━━━━━━━━━━",
     "",
-    "Aguardo a confirmação do pedido.",
-    "Obrigado!"
+    "Aguardamos a confirmação do pedido. ❤️"
   );
 
-  // IMPORTANTE:
-  // "\n" gera quebras de linha reais.
-  // encodeURIComponent transforma corretamente em %0A para o WhatsApp.
-  const message = lines.join("\n");
+  // ATENÇÃO: \n é uma quebra de linha real.
+  const message = messageLines.join("\n");
 
   const whatsappUrl =
     `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
@@ -339,39 +324,36 @@ $("#checkout").onsubmit = async e => {
   submitButton.disabled = true;
   submitButton.textContent = "REGISTRANDO PEDIDO...";
 
-  try{
-    // Registra o pedido no Firebase.
-    await addDoc(collection(db,"orders"),order);
+  try {
+    await addDoc(collection(db, "orders"), order);
 
     cart = [];
     renderCart();
     drawer(false);
     form.reset();
 
-    // Abre o WhatsApp na aba previamente autorizada.
-    if(whatsappTab){
+    if (whatsappTab) {
       whatsappTab.location.href = whatsappUrl;
-    }else{
+    } else {
       window.location.href = whatsappUrl;
     }
 
     toast("Pedido registrado! Abrindo o WhatsApp...");
 
-  }catch(err){
-    console.error("Erro ao registrar pedido:",err);
+  } catch (error) {
+    console.error("Erro ao registrar pedido:", error);
 
-    if(whatsappTab){
+    if (whatsappTab) {
       whatsappTab.close();
     }
 
-    toast(
-      "Não foi possível registrar o pedido. Confira sua conexão e tente novamente."
-    );
+    toast("Erro ao registrar o pedido. Tente novamente.");
 
-  }finally{
+  } finally {
     submitButton.disabled = false;
     submitButton.textContent = "FINALIZAR PELO WHATSAPP →";
   }
 };
+
 
 renderCart();
